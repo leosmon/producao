@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1d6fe0">
+<title>Controle de Produção</title>
+<style>
+:root{--bg:#f5f6f8;--c:#fff;--t:#1b1f24;--m:#667085;--b:#dde1e6;--p:#1d6fe0;--ok:#188a42;--er:#c62828}
+@media(prefers-color-scheme:dark){:root{--bg:#111418;--c:#1b2026;--t:#eceff3;--m:#9aa4b0;--b:#2c343d;--p:#4c93ff;--ok:#43c673;--er:#ff6b6b}}
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--t)}
+main{max-width:900px;margin:0 auto;padding:16px}h1{font-size:22px;margin:4px 0 14px}h2{font-size:17px;margin:22px 0 8px}
+.card{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.mc{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:16px;text-align:left;color:var(--t);font:inherit;cursor:pointer}
+.mc b{display:block;font-size:17px}.mc span{color:var(--m);font-size:14px}
+button,input,select{font:inherit;color:var(--t)}
+select,input{background:var(--c);border:1px solid var(--b);border-radius:8px;padding:10px;min-width:0;width:100%}
+.btn{background:var(--p);color:#fff;border:0;border-radius:10px;padding:12px 16px;cursor:pointer;font-weight:600}
+.btn.g{background:transparent;color:var(--p);border:1px solid var(--b)}.btn.r{background:var(--er)}.btn.s{padding:6px 10px;font-size:14px}
+.row{display:grid;grid-template-columns:1.1fr 1fr 1fr 40px;gap:6px;margin-bottom:8px}
+.row .x{background:none;border:0;color:var(--er);font-size:20px;cursor:pointer}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.bar>*{width:auto}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}.tabs .btn{white-space:nowrap}
+.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:8px;border-bottom:1px solid var(--b);text-align:left;white-space:nowrap}
+th{color:var(--m);font-weight:600}td.n,th.n{text-align:right}.mut{color:var(--m);font-size:14px}.ok{color:var(--ok)}.er{color:var(--er)}
+.tot{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:12px}.tot .card{margin:0}.tot b{font-size:22px;display:block}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;display:none;max-width:90%;z-index:9}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+</style>
+</head>
+<body>
+<main id="app">Carregando…</main>
+<div id="toast"></div>
+<script>
+const U='https://nvrgwvcqarbdksdqqnhb.supabase.co';
+const K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im52cmd3dmNxYXJiZGtzZHFxbmhiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzcxNTksImV4cCI6MjExMjg1MzE1OX0.hpOEQuC7fVvdsH0X6iJTU3PI-6Er-8-INc54vcF2HLY';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
+const fd=d=>String(d).split('-').reverse().join('/');
+const nf=n=>Number(n||0).toLocaleString('pt-BR');
+const KR=[30,40,45,60,80,90,120],MX=[30,45,60,90,120],COL=['verde','amarela','branca'],WID=[18,24,48];
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const desc=r=>r.kind==='papel'?`${r.paper_type==='kraft'?'Kraft':'Mix'} ${r.size}`:`Fita ${r.tape_width}mm×40m ${r.tape_color}`;
+const ERR={senha_invalida:'Senha incorreta',estoque_insuficiente:'Estoque insuficiente para essa saída',senha_curta:'A senha precisa de 6+ caracteres'};
+async function rpc(fn,a){const r=await fetch(U+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'},body:JSON.stringify(a||{})});
+ const t=await r.json().catch(()=>null);if(!r.ok){const m=(t&&t.message)||'Erro de conexão';throw new Error(m)}return t}
+const adm=(fn,a)=>rpc(fn,{p:S.pw,...a});
+function toast(m,ok){const t=$('#toast');t.textContent=m;t.style.background=ok?'#188a42':'#222';t.style.display='block';clearTimeout(toast.k);toast.k=setTimeout(()=>t.style.display='none',3500)}
+async function run(f){try{await f()}catch(e){if(e.message==='senha_invalida'&&S.v==='admin'){S.pw='';sessionStorage.removeItem('pw');S.v='login';render()}toast(ERR[e.message]||e.message)}}
+const S={v:'home',ms:[],m:null,rows:[],tab:'hoje',pw:sessionStorage.getItem('pw')||'',day:today(),from:today(),to:today(),data:[],emp:[],mach:[],stock:null,eday:today(),done:0};
+const sel=(opts,cur,ph,attrs)=>`<select ${attrs}>${ph!=null?`<option value="">${ph}</option>`:''}${opts.map(o=>{const[v,l]=Array.isArray(o)?o:[o,o];return`<option value="${esc(v)}" ${String(v)===String(cur)?'selected':''}>${esc(l)}</option>`}).join('')}</select>`;
+const tbl=(h,rows)=>`<div class="sc"><table><tr>${h.map((x,i)=>`<th class="${i?'n':''}">${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${i&&!/^</.test(c)?'n':''}">${c}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}" class="mut">Sem dados</td></tr>`}</table></div>`;
+
+/* ---------- FUNCIONÁRIO ---------- */
+async function home(){S.v='home';S.ms=await rpc('list_machines');render()}
+function newRow(){return S.m.kind==='papel'?{t:'kraft',s:'',q:''}:{w:'',c:'',q:''}}
+function rowsHTML(){return S.rows.map((r,i)=>S.m.kind==='papel'?
+ `<div class="row">${sel([['kraft','Kraft'],['mix','Mix']],r.t,null,`data-i="t" data-n="${i}"`)}${sel(r.t==='kraft'?KR:MX,r.s,'Tamanho',`data-i="s" data-n="${i}"`)}<input type="number" inputmode="numeric" min="1" placeholder="Qtd" value="${esc(r.q)}" data-i="q" data-n="${i}"><button class="x" data-a="del" data-n="${i}">✕</button></div>`:
+ `<div class="row">${sel(WID.map(w=>[w,w+'mm × 40m']),r.w,'Medida',`data-i="w" data-n="${i}"`)}${sel(COL.map(c=>[c,cap(c)]),r.c,'Cor',`data-i="c" data-n="${i}"`)}<input type="number" inputmode="numeric" min="1" placeholder="Qtd" value="${esc(r.q)}" data-i="q" data-n="${i}"><button class="x" data-a="del" data-n="${i}">✕</button></div>`).join('')}
+function viewHome(){return`<h1>Qual máquina você roda?</h1><div class="grid">${S.ms.map(m=>`<button class="mc" data-a="pick" data-id="${m.id}"><b>${esc(m.name)}</b><span>${esc(m.employee||'A definir')}</span></button>`).join('')}</div>
+<p style="margin-top:28px"><button class="btn g s" data-a="adminGo">Acesso administrativo</button></p>`}
+function viewMachine(){const p=S.m.kind==='papel';return`<p><button class="btn g s" data-a="back">← Voltar</button></p><h1>${esc(S.m.name)}</h1><p class="mut">${esc(S.m.employee||'Funcionário a definir')} · Data: ${fd(today())} (automática)</p>
+<div class="card"><div class="row" style="margin-bottom:4px"><span class="mut">${p?'Tipo':'Medida'}</span><span class="mut">${p?'Tamanho':'Cor'}</span><span class="mut">Quantidade</span><span></span></div>${rowsHTML()}
+<button class="btn g" data-a="add">+ Adicionar</button></div><button class="btn" style="width:100%" data-a="send">Enviar produção</button>`}
+function viewDone(){return`<div class="card"><h1 class="ok">✔ Produção enviada!</h1><p>${S.done} linha(s) registrada(s) em ${esc(S.m.name)}.</p><button class="btn" data-a="again">Lançar mais produção</button> <button class="btn g" data-a="back">Trocar de máquina</button></div>`}
+
+/* ---------- ADMIN ---------- */
+function viewLogin(){return`<p><button class="btn g s" data-a="back">← Voltar</button></p><h1>Administrativo</h1><div class="card"><input type="password" id="pw" placeholder="Senha" autocomplete="current-password"><p><button class="btn" data-a="login">Entrar</button></p></div>`}
+const TABS=[['hoje','Produção'],['rel','Relatórios'],['fita','Estoque de fita'],['eq','Equipe']];
+function viewAdmin(){return`<div class="bar"><h1 style="margin:0;flex:1">Administrativo</h1><button class="btn g s" data-a="logout">Sair</button></div><div class="tabs">${TABS.map(([k,l])=>`<button class="btn ${S.tab===k?'':'g'} s" data-a="tab" data-k="${k}">${l}</button>`).join('')}</div><div id="tab"></div>`}
+const sumq=(rs,f)=>rs.filter(f||(()=>1)).reduce((a,r)=>a+r.quantity,0);
+async function loadTab(){const t=$('#tab');if(!t)return;
+ if(S.tab==='hoje'){S.data=await adm('admin_productions',{d_from:S.day,d_to:S.day});const ms={};S.data.forEach(r=>{(ms[r.machine]=ms[r.machine]||{e:r.employee,q:0}).q+=r.quantity});
+  t.innerHTML=`<div class="bar"><input type="date" id="day" value="${S.day}" style="max-width:170px"><button class="btn g s" data-a="reload">Atualizar</button></div>
+  <div class="tot"><div class="card"><span class="mut">Papel (total)</span><b>${nf(sumq(S.data,r=>r.kind==='papel'))}</b></div><div class="card"><span class="mut">Fita (total)</span><b>${nf(sumq(S.data,r=>r.kind==='fita'))}</b></div>
+  ${Object.entries(ms).map(([k,v])=>`<div class="card"><span class="mut">${esc(k)} · ${esc(v.e||'—')}</span><b>${nf(v.q)}</b></div>`).join('')}</div>
+  ${tbl(['Hora','Máquina','Funcionário','Item','Qtd',''],S.data.map(r=>[new Date(r.time).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),esc(r.machine),esc(r.employee||'—'),esc(desc(r)),nf(r.quantity),`<button class="btn r s" data-a="delp" data-id="${r.id}">Excluir</button>`]))}`}
+ else if(S.tab==='rel'){S.data=await adm('admin_productions',{d_from:S.from,d_to:S.to});t.innerHTML=relHTML()}
+ else if(S.tab==='fita'){S.stock=await adm('admin_tape_stock');t.innerHTML=fitaHTML()}
+ else{const a=await adm('admin_state',{p_day:S.eday});S.emp=a.employees;S.mach=a.machines;t.innerHTML=eqHTML()}}
+function agg(rows,key,cols){const m={};rows.forEach(r=>{const k=key(r);const o=m[k]=m[k]||{};const c=cols(r);o[c]=(o[c]||0)+r.quantity});return Object.entries(m).sort((a,b)=>a[0].localeCompare(b[0],'pt',{numeric:true}))}
+function relHTML(){const d=S.data,c=r=>r.kind==='fita'?'F':r.paper_type==='kraft'?'K':'M';
+ const row=(k,o)=>[esc(k),nf(o.K),nf(o.M),nf(o.F),nf((o.K||0)+(o.M||0)+(o.F||0))];
+ const H=['','Kraft','Mix','Fita','Total'];
+ const by=key=>agg(d,key,c).map(([k,o])=>row(k,o));
+ const pap=agg(d.filter(r=>r.kind==='papel'),r=>`${r.paper_type==='kraft'?'Kraft':'Mix'} ${String(r.size).padStart(3,'0')}`,()=>'q').map(([k,o])=>[esc(k.replace(' 0',' ').replace(' 0',' ')),nf(o.q)]);
+ const fit=agg(d.filter(r=>r.kind==='fita'),r=>`${r.tape_width}mm × 40m ${r.tape_color}`,()=>'q').map(([k,o])=>[esc(k),nf(o.q)]);
+ return`<div class="bar"><input type="date" id="from" value="${S.from}" style="max-width:160px"><input type="date" id="to" value="${S.to}" style="max-width:160px">
+ <button class="btn g s" data-a="rng" data-r="7">7 dias</button><button class="btn g s" data-a="rng" data-r="m">Este mês</button><button class="btn g s" data-a="rng" data-r="30">30 dias</button><button class="btn s" data-a="reload">Ver</button><button class="btn g s" data-a="csv">Baixar CSV</button></div>
+ <h2>Por máquina</h2>${tbl(['Máquina',...H.slice(1)],by(r=>r.machine))}
+ <h2>Por funcionário</h2>${tbl(['Funcionário',...H.slice(1)],by(r=>r.employee||'—'))}
+ <h2>Papel por tipo e tamanho</h2>${tbl(['Tipo / tamanho','Qtd'],pap)}
+ <h2>Fitas produzidas</h2>${tbl(['Medida / cor','Qtd'],fit)}
+ <h2>Por mês</h2>${tbl(['Mês',...H.slice(1)],by(r=>r.date.slice(0,7)).map(r=>r))}
+ <h2>Por dia</h2>${tbl(['Dia',...H.slice(1)],agg(d,r=>r.date,c).map(([k,o])=>row(fd(k),o)))}`}
+function fitaHTML(){const s=S.stock.stock;return`<h2 style="margin-top:0">Estoque atual</h2>${tbl(['Fita','Produzido','Vendido','Em estoque'],s.map(x=>[`${x.width}mm × 40m · ${cap(x.color)}`,nf(x.produced),nf(x.sold),`<b class="${x.produced-x.sold<=0?'er':''}">${nf(x.produced-x.sold)}</b>`]))}
+ <h2>Registrar saída (venda)</h2><div class="card"><div class="two">${sel(WID.map(w=>[w,w+'mm × 40m']),'','Medida','id="ow"')}${sel(COL.map(c=>[c,cap(c)]),'','Cor','id="oc"')}</div>
+ <div class="two" style="margin-top:8px"><input type="number" inputmode="numeric" min="1" id="oq" placeholder="Quantidade"><input id="on" placeholder="Obs. (cliente, opcional)"></div><p><button class="btn" data-a="out">Retirar do estoque</button></p></div>
+ <h2>Últimas saídas</h2>${tbl(['Data','Fita','Qtd','Obs.',''],S.stock.outs.map(o=>[fd(o.date),`${o.width}mm ${esc(o.color)}`,nf(o.quantity),esc(o.note||''),`<button class="btn r s" data-a="delo" data-id="${o.id}">Excluir</button>`]))}`}
+function eqHTML(){const act=S.emp.filter(e=>e.active).map(e=>[e.id,e.name]);return`<h2 style="margin-top:0">Máquinas e funcionários</h2>
+ <div class="bar"><span class="mut">Trocar funcionário no dia:</span><input type="date" id="eday" value="${S.eday}" style="max-width:170px"></div>
+ ${tbl(['Máquina','Padrão','No dia '+fd(S.eday)],S.mach.map(m=>[esc(m.name),sel(act,m.default_employee_id,'— nenhum —',`data-e="def" data-id="${m.id}"`),sel(act,m.day_employee_id,'— usa o padrão —',`data-e="day" data-id="${m.id}"`)]))}
+ <h2>Funcionários</h2><div class="bar"><input id="en" placeholder="Nome do novo funcionário" style="max-width:260px"><button class="btn s" data-a="addE">Cadastrar</button></div>
+ ${tbl(['Nome','Situação',''],S.emp.map(e=>[esc(e.name),e.active?'Ativo':'Inativo',`<button class="btn g s" data-a="togE" data-id="${e.id}" data-v="${!e.active}">${e.active?'Desativar':'Ativar'}</button>`]))}
+ <h2>Trocar senha do administrativo</h2><div class="bar"><input type="password" id="np" placeholder="Nova senha (6+)" style="max-width:220px"><button class="btn g s" data-a="chpw">Salvar</button></div>`}
+function csv(){const h=['Data','Máquina','Funcionário','Tipo','Tamanho','Largura','Cor','Quantidade'];const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+ const L=[h.join(';'),...S.data.map(r=>[fd(r.date),r.machine,r.employee||'',r.paper_type||'fita',r.size||'',r.tape_width||'',r.tape_color||'',r.quantity].map(q).join(';'))];
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+L.join('\n')],{type:'text/csv'}));a.download=`producao_${S.from}_${S.to}.csv`;a.click()}
+
+/* ---------- RENDER / EVENTOS ---------- */
+function render(){const v={home:viewHome,machine:viewMachine,done:viewDone,login:viewLogin,admin:viewAdmin}[S.v];$('#app').innerHTML=v();if(S.v==='admin')run(loadTab)}
+const A={
+ pick:async d=>{S.m=S.ms.find(m=>m.id==d.id);S.rows=[newRow()];S.v='machine';render()},
+ back:()=>run(home),add:()=>{S.rows.push(newRow());render()},del:d=>{S.rows.splice(d.n,1);if(!S.rows.length)S.rows.push(newRow());render()},
+ again:()=>{S.rows=[newRow()];S.v='machine';render()},
+ send:async()=>{const p=S.m.kind==='papel';const bad=S.rows.some(r=>!(+r.q>0)||(p?!r.s:!r.w||!r.c));if(bad)return toast('Preencha todos os campos de cada linha');
+  const items=S.rows.map(r=>p?{paper_type:r.t,size:+r.s,quantity:+r.q}:{tape_width:+r.w,tape_color:r.c,quantity:+r.q});
+  S.done=await rpc('submit_production',{p_machine:S.m.id,p_items:items});S.v='done';render()},
+ adminGo:()=>{S.v=S.pw?'admin':'login';render()},
+ login:async()=>{S.pw=$('#pw').value;await adm('admin_login');sessionStorage.setItem('pw',S.pw);S.v='admin';render()},
+ logout:()=>{S.pw='';sessionStorage.removeItem('pw');run(home)},
+ tab:d=>{S.tab=d.k;render()},reload:()=>{const x=$('#day');if(x)S.day=x.value||S.day;const f=$('#from');if(f){S.from=f.value;S.to=$('#to').value}return loadTab()},
+ rng:d=>{const t=new Date(today()+'T12:00:00');S.to=today();if(d.r==='m')S.from=S.to.slice(0,8)+'01';else{t.setDate(t.getDate()-(+d.r-1));S.from=t.toISOString().slice(0,10)}return loadTab()},
+ csv,delp:async d=>{if(confirm('Excluir este lançamento?')){await adm('admin_delete',{p_table:'productions',p_id:+d.id});loadTab()}},
+ delo:async d=>{if(confirm('Excluir esta saída?')){await adm('admin_delete',{p_table:'tape_out',p_id:+d.id});loadTab()}},
+ out:async()=>{const w=+$('#ow').value,c=$('#oc').value,q=+$('#oq').value;if(!w||!c||!(q>0))return toast('Escolha medida, cor e quantidade');
+  await adm('admin_tape_out',{p_width:w,p_color:c,p_qty:q,p_note:$('#on').value});toast('Saída registrada',1);loadTab()},
+ addE:async()=>{await adm('admin_add_employee',{p_name:$('#en').value});loadTab()},
+ togE:async d=>{await adm('admin_toggle_employee',{p_id:+d.id,p_active:d.v==='true'});loadTab()},
+ chpw:async()=>{const n=$('#np').value;await adm('admin_change_password',{p_new:n});S.pw=n;sessionStorage.setItem('pw',n);toast('Senha alterada',1);$('#np').value=''}
+};
+document.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(a&&A[a.dataset.a])run(()=>A[a.dataset.a](a.dataset))});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.i){const r=S.rows[+t.dataset.n],k=t.dataset.i;r[k]=t.value;if(k==='t'){r.s='';render()}}
+ else if(t.dataset.e){const e2=t.value?+t.value:null;run(async()=>{if(t.dataset.e==='def')await adm('admin_set_default',{p_machine:+t.dataset.id,p_employee:e2});else await adm('admin_set_day',{p_machine:+t.dataset.id,p_day:S.eday,p_employee:e2});toast('Salvo',1)})}
+ else if(t.id==='eday'){S.eday=t.value||today();run(loadTab)}
+ else if(t.id==='day'){S.day=t.value||today();run(loadTab)}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.i==='q')S.rows[+t.dataset.n].q=t.value});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pw')run(A.login)});
+run(home);
+</script>
+</body>
+</html>

@@ -44,7 +44,7 @@ th,td{padding:9px 12px;border-bottom:1px solid var(--b);text-align:left;white-sp
 .top .btn{background:#000066;color:#ffee00;border:0}.top .btn.g{background:transparent;color:#000066;border:1.5px solid #000066}#who{display:flex;gap:6px}
 .nav[hidden]{display:none}.login{max-width:380px;margin:30px auto}
 @media(max-width:720px){.adm{display:block}.nav{position:fixed;left:0;right:0;bottom:0;top:auto;flex-direction:row;background:var(--c);border-top:1px solid var(--b);padding:6px;z-index:6;gap:2px}
-.nav button{flex:1;flex-direction:column;gap:2px;font-size:11px;padding:6px 0;text-align:center}.nav .ic{font-size:19px}h1{font-size:26px}}
+.nav{overflow-x:auto}.nav button{flex:1 0 auto;min-width:62px;flex-direction:column;gap:2px;font-size:11px;padding:6px 0;text-align:center}.nav .ic{font-size:19px}h1{font-size:26px}}
 </style>
 </head>
 <body>
@@ -109,7 +109,7 @@ function viewDone(){return`<div class="card" style="text-align:center;padding:30
 
 /* ---------- ADMIN ---------- */
 function viewLogin(){return`<div class="login"><p><button class="btn g s" data-a="back">← Voltar</button></p><h1>Acesso restrito</h1><p class="mut">Administrativo ou Comercial: a senha define o acesso.</p><div class="card"><input type="password" id="pw" placeholder="Senha" autocomplete="current-password"><p><button class="btn" style="width:100%" data-a="login">Entrar</button></p></div></div>`}
-const TABS_ALL=[['hoje','Produção','📋'],['rel','Relatórios','📈'],['fita','Fita','🧵'],['eq','Equipe','👷'],['maq','Máquinas','🏭'],['cfg','Ajustes','🔒']];
+const TABS_ALL=[['hoje','Produção','📋'],['pap','Papel','📦'],['rel','Relatórios','📈'],['fita','Fita','🧵'],['eq','Equipe','👷'],['maq','Máquinas','🏭'],['cfg','Ajustes','🔒']];
 const TABS=()=>S.role==='com'?TABS_ALL.filter(t=>t[0]==='fita'):TABS_ALL;
 function viewAdmin(){const cur=TABS().find(t=>t[0]===S.tab)||TABS()[0];return`<div class="adm" ${S.role==='com'?'style="display:block"':''}><nav class="nav" ${S.role==='com'?'hidden':''}>${TABS().map(([k,l,i])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-k="${k}"><span class="ic">${i}</span>${l}</button>`).join('')}</nav><section><h1>${S.role==='com'?'Comercial · Fita':cur[1]}</h1><div id="tab"></div></section></div>`}
 const sumq=(rs,f)=>rs.filter(f||(()=>1)).reduce((a,r)=>a+r.quantity,0);
@@ -119,6 +119,7 @@ async function loadTab(){const t=$('#tab');if(!t)return;
   <div class="tot"><div class="card hl"><span class="mut">Papel (total)</span><b>${nf(sumq(S.data,r=>r.kind==='papel'))}</b></div><div class="card"><span class="mut">Fita (caixas)</span><b>${nf(sumq(S.data,r=>r.kind==='fita'))}</b></div>
   ${Object.entries(ms).map(([k,v])=>`<div class="card"><span class="mut">${esc(k)} · ${esc(v.e||'—')}</span><b>${nf(v.q)}</b></div>`).join('')}</div>
   ${tbl(['Hora','Máquina','Funcionário','Item','Qtd',''],S.data.map(r=>[new Date(r.time).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),esc(r.machine),esc(r.employee||'—'),(r.kind==='fita'?dot(r.tape_color):'')+esc(desc(r)),nf(r.quantity)+(r.kind==='fita'?' cx':''),`<button class="btn r s" data-a="delp" data-id="${r.id}">Excluir</button>`]))}`}
+ else if(S.tab==='pap'){const[a,b]=await Promise.all([adm('admin_productions',{d_from:S.from,d_to:S.to}),adm('admin_state',{p_day:today()})]);S.data=a;S.mach=b.machines;t.innerHTML=papHTML()}
  else if(S.tab==='rel'){S.data=await adm('admin_productions',{d_from:S.from,d_to:S.to});t.innerHTML=relHTML()}
  else if(S.tab==='fita'){S.stock=await adm('admin_tape_stock');S.dem=await adm('admin_demands');t.innerHTML=fitaHTML()}
  else if(S.tab==='cfg')t.innerHTML=cfgHTML();else{const a=await adm('admin_state',{p_day:S.eday});S.emp=a.employees;S.mach=a.machines;t.innerHTML=S.tab==='eq'?funcHTML():maqHTML()}}
@@ -137,6 +138,39 @@ function relHTML(){const d=S.data,c=r=>r.kind==='fita'?'F':r.paper_type==='kraft
  <h2>Fitas produzidas</h2>${tbl(['Cor · medida','Caixas','Unidades'],fit)}
  <h2>Por mês</h2>${tbl(['Mês',...H.slice(1)],by(r=>r.date.slice(0,7)).map(r=>r))}
  <h2>Por dia</h2>${tbl(['Dia',...H.slice(1)],agg(d,r=>r.date,c).map(([k,o])=>row(fd(k),o)))}`}
+const PCOLS=[...KR.map(z=>['kraft',z]),...MX.map(z=>['mix',z])],pl=([t,z])=>(t==='kraft'?'Kraft ':'Mix ')+z,cell=v=>v?nf(v):'–';
+const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'],mes=m=>MES[+m.slice(5,7)-1]+'/'+m.slice(0,4);
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+const wday=d=>new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'short'});
+const sm=(rs,f)=>rs.filter(f).reduce((a,r)=>a+r.quantity,0);
+const hbars=(items,max)=>items.map(([l,v])=>`<div style="display:grid;grid-template-columns:96px 1fr 64px;gap:8px;align-items:center;margin:6px 0"><span>${esc(l)}</span><div style="height:14px;background:var(--b);border-radius:8px;overflow:hidden"><div style="height:100%;width:${max?v/max*100:0}%;background:var(--n)"></div></div><b style="text-align:right">${nf(v)}</b></div>`).join('')||'<p class="mut">Sem dados no período</p>';
+const vchart=(items)=>{const mx=Math.max(1,...items.map(i=>i[1]));return`<div style="display:flex;align-items:flex-end;gap:3px;height:170px;overflow-x:auto;padding-top:6px">${items.map(([l,v])=>`<div title="${esc(l)}: ${nf(v)}" style="flex:1;min-width:${items.length>20?18:34}px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center"><span style="font-size:10px">${v?nf(v):''}</span><div style="width:100%;background:var(--n);border-radius:4px 4px 0 0;height:${v/mx*80}%;min-height:${v?2:0}px"></div><small class="mut" style="font-size:10px">${esc(l)}</small></div>`).join('')}</div>`};
+function papHTML(){
+ const d=S.data.filter(r=>r.kind==='papel'),tot=sumq(d),names=S.mach.filter(m=>m.kind==='papel').map(m=>m.name);
+ const byDay={};d.forEach(r=>byDay[r.date]=(byDay[r.date]||0)+r.quantity);
+ const days=Object.keys(byDay).sort(),nd=days.length,bestD=Object.entries(byDay).sort((a,b)=>b[1]-a[1])[0];
+ const M=names.map(n=>{const rs=d.filter(r=>r.machine===n),dd={};rs.forEach(r=>dd[r.date]=(dd[r.date]||0)+r.quantity);const ds=Object.entries(dd).sort((a,b)=>b[1]-a[1]),q=sumq(rs);
+  return{n,q,k:sm(rs,r=>r.paper_type==='kraft'),m:sm(rs,r=>r.paper_type==='mix'),nd:ds.length,avg:ds.length?q/ds.length:0,bd:ds[0],emp:[...new Set(rs.map(r=>r.employee).filter(Boolean))].join(', ')||'—'}}).sort((a,b)=>b.q-a.q);
+ const sizes=PCOLS.map(c=>[pl(c),sm(d,r=>r.paper_type===c[0]&&r.size===c[1])]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+ const F=S.from,T=S.to,range=(new Date(T)-new Date(F))/864e5;let chart;
+ if(range<=62){const it=[];for(let x=new Date(F+'T12:00:00');ymd(x)<=T;x.setDate(x.getDate()+1)){const k=ymd(x);it.push([k.slice(8),byDay[k]||0])}chart=['Produção por dia',it]}
+ else{const bm={};d.forEach(r=>{const k=r.date.slice(0,7);bm[k]=(bm[k]||0)+r.quantity});chart=['Produção por mês',Object.keys(bm).sort().map(k=>[mes(k),bm[k]])]}
+ const months=[...new Set(d.map(r=>r.date.slice(0,7)))].sort();
+ const mrow=n=>names.map(x=>cell(sm(d.filter(r=>r.date.startsWith(n)),r=>r.machine===x)));
+ return`<div class="bar"><input type="date" id="from" value="${S.from}" style="max-width:160px"><input type="date" id="to" value="${S.to}" style="max-width:160px"><button class="btn s" data-a="reload">Ver</button></div>
+ <div class="bar"><button class="btn g s" data-a="rng" data-r="1">Hoje</button><button class="btn g s" data-a="rng" data-r="7">7 dias</button><button class="btn g s" data-a="rng" data-r="30">30 dias</button><button class="btn g s" data-a="rng" data-r="m">Este mês</button><button class="btn g s" data-a="rng" data-r="pm">Mês passado</button><button class="btn g s" data-a="rng" data-r="y">Este ano</button></div>
+ <div class="tot"><div class="card hl"><span class="mut">Total de papel</span><b>${nf(tot)}</b></div><div class="card"><span class="mut">Kraft · Mix</span><b style="font-size:22px">${nf(sm(d,r=>r.paper_type==='kraft'))} · ${nf(sm(d,r=>r.paper_type==='mix'))}</b></div>
+ <div class="card"><span class="mut">Média por dia</span><b>${nf(Math.round(nd?tot/nd:0))}</b></div><div class="card"><span class="mut">Melhor dia</span><b>${bestD?nf(bestD[1]):'–'}</b><span class="mut">${bestD?fd(bestD[0]):''}</span></div>
+ <div class="card"><span class="mut">Melhor máquina</span><b style="font-size:22px">${M[0]&&M[0].q?esc(M[0].n):'–'}</b><span class="mut">${M[0]&&M[0].q?nf(M[0].q)+' · '+esc(M[0].emp):''}</span></div></div>
+ <h2>Ranking de máquinas</h2><div class="card">${hbars(M.map(m=>[m.n,m.q]),M[0]?M[0].q:0)}</div>
+ ${tbl(['#','Máquina','Funcionário','Total','% do total','Média/dia','Melhor dia','Kraft','Mix'],M.map((m,i)=>[String(i+1),esc(m.n),esc(m.emp),nf(m.q),tot?Math.round(m.q/tot*100)+'%':'–',nf(Math.round(m.avg)),m.bd?nf(m.bd[1])+' ('+fd(m.bd[0]).slice(0,5)+')':'–',cell(m.k),cell(m.m)]))}
+ <h2>${chart[0]}</h2><div class="card">${vchart(chart[1])}</div>
+ <h2>Quanto de cada papel (tipo e tamanho)</h2><div class="card">${hbars(sizes,sizes[0]?sizes[0][1]:0)}</div>
+ <h2>Máquina × tipo e tamanho</h2>${tbl(['Máquina',...PCOLS.map(pl),'Total'],[...names.map(n=>{const rs=d.filter(r=>r.machine===n);return[esc(n),...PCOLS.map(([t,z])=>cell(sm(rs,r=>r.paper_type===t&&r.size===z))),nf(sumq(rs))]}),['TOTAL',...PCOLS.map(([t,z])=>cell(sm(d,r=>r.paper_type===t&&r.size===z))),nf(tot)]])}
+ <h2>Por mês × tipo e tamanho</h2>${tbl(['Mês',...PCOLS.map(pl),'Total'],months.map(m=>{const rs=d.filter(r=>r.date.startsWith(m));return[mes(m),...PCOLS.map(([t,z])=>cell(sm(rs,r=>r.paper_type===t&&r.size===z))),nf(sumq(rs))]}))}
+ <h2>Por mês × máquina</h2>${tbl(['Mês',...names,'Total'],months.map(m=>[mes(m),...mrow(m),nf(sm(d,r=>r.date.startsWith(m)))]))}
+ <h2>Por dia × máquina</h2>${tbl(['Dia',...names,'Kraft','Mix','Total'],[...days].reverse().map(k=>{const rs=d.filter(r=>r.date===k);return[fd(k)+' '+wday(k),...names.map(n=>cell(sm(rs,r=>r.machine===n))),nf(sm(rs,r=>r.paper_type==='kraft')),nf(sm(rs,r=>r.paper_type==='mix')),nf(sumq(rs))]}))}
+ <h2>Por funcionário</h2>${tbl(['Funcionário','Kraft','Mix','Total'],[...new Set(d.map(r=>r.employee||'—'))].map(e=>{const rs=d.filter(r=>(r.employee||'—')===e);return[esc(e),nf(sm(rs,r=>r.paper_type==='kraft')),nf(sm(rs,r=>r.paper_type==='mix')),nf(sumq(rs))]}).sort((a,b)=>parseInt(b[3].replace(/\D/g,''))-parseInt(a[3].replace(/\D/g,''))))}`}
 function fitaHTML(){const s=S.stock.stock;
  const admDem=d=>`<div class="card" style="${d.done>=d.boxes?'border-color:var(--ok)':''}">${demBody(d)}<div class="bar" style="margin:10px 0 0"><span class="chip">${{aberta:'Aberta',finalizada:'Finalizada',encerrada:'Cancelada'}[d.status]}</span><span class="mut">enviada em ${fd(d.created.slice(0,10))}</span>${d.status==='aberta'?`<button class="btn s" data-a="finD" data-id="${d.id}" data-w="${d.width}" data-b="${d.boxes}">✔ Finalizar e abater do estoque</button><button class="btn g s" data-a="closeD" data-id="${d.id}">Cancelar</button>`:''}${S.role==='admin'?`<button class="btn r s" data-a="delD" data-id="${d.id}">Excluir</button>`:''}</div></div>`;
  return`<p class="mut" style="margin-top:-6px">Tudo em <b>caixas</b>: 18mm = 66 un · 24mm = 48 un · 48mm = 24 un.</p><div class="card"><input id="on" placeholder="Cliente / observação da venda (opcional)"></div>`+COL.map(c=>{const it=s.filter(x=>x.color===c),tot=it.reduce((a,x)=>a+x.produced-x.sold,0);
@@ -166,8 +200,8 @@ const A={
  adminGo:()=>{S.v=S.pw&&S.role?'admin':'login';if(S.v==='admin'&&S.role==='com')S.tab='fita';render()},
  login:async()=>{S.pw=$('#pw').value;S.role=await rpc('login_role',{p:S.pw});sessionStorage.setItem('pw',S.pw);sessionStorage.setItem('role',S.role);S.tab=S.role==='com'?'fita':'hoje';S.v='admin';render()},
  logout:()=>{S.pw='';S.role='';sessionStorage.removeItem('pw');sessionStorage.removeItem('role');run(home)},
- tab:d=>{S.tab=d.k;render()},reload:()=>{const x=$('#day');if(x)S.day=x.value||S.day;const f=$('#from');if(f){S.from=f.value;S.to=$('#to').value}return loadTab()},
- rng:d=>{const t=new Date(today()+'T12:00:00');S.to=today();if(d.r==='m')S.from=S.to.slice(0,8)+'01';else{t.setDate(t.getDate()-(+d.r-1));S.from=t.toISOString().slice(0,10)}return loadTab()},
+ tab:d=>{S.tab=d.k;if(d.k==='pap'&&S.from===S.to)S.from=today().slice(0,8)+'01';render()},reload:()=>{const x=$('#day');if(x)S.day=x.value||S.day;const f=$('#from');if(f){S.from=f.value;S.to=$('#to').value}return loadTab()},
+ rng:d=>{const t=new Date(today()+'T12:00:00');S.to=today();if(d.r==='m')S.from=S.to.slice(0,8)+'01';else if(d.r==='y')S.from=S.to.slice(0,4)+'-01-01';else if(d.r==='pm'){S.from=ymd(new Date(t.getFullYear(),t.getMonth()-1,1));S.to=ymd(new Date(t.getFullYear(),t.getMonth(),0))}else{t.setDate(t.getDate()-(+d.r-1));S.from=t.toISOString().slice(0,10)}return loadTab()},
  csv,delp:async d=>{if(confirm('Excluir este lançamento?')){await adm('admin_delete',{p_table:'productions',p_id:+d.id});loadTab()}},
  delo:async d=>{if(confirm('Excluir esta saída?')){await adm('admin_delete',{p_table:'tape_out',p_id:+d.id});loadTab()}},
  out:async d=>{const q=+$('#q-'+d.w+'-'+d.c).value;if(!(q>0))return toast('Digite a quantidade');await adm('admin_tape_out',{p_width:+d.w,p_color:d.c,p_qty:q,p_note:$('#on').value});toast('Saída registrada',1);loadTab()},
@@ -193,7 +227,7 @@ let busy=false;
 async function tick(){
  if(busy||document.visibilityState!=='visible')return;busy=true;
  try{
-  if(S.v==='admin'&&(S.tab==='hoje'||S.tab==='fita')){const a=document.activeElement;
+  if(S.v==='admin'&&(S.tab==='hoje'||S.tab==='fita'||S.tab==='pap')){const a=document.activeElement;
    if(!(a&&a.closest&&a.closest('#tab')&&/INPUT|SELECT/.test(a.tagName))){
     const snap={};document.querySelectorAll('#tab [id]').forEach(e=>{if('value' in e)snap[e.id]=e.value});
     await loadTab();for(const k in snap){const e=document.getElementById(k);if(e&&'value' in e&&e.value!==snap[k])e.value=snap[k]}}}

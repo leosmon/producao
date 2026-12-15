@@ -97,7 +97,8 @@ const mcard=m=>`<button class="mc" data-a="pick" data-id="${m.id}"><span class="
 const pbar=(d,b)=>`<div style="height:10px;border-radius:9px;background:var(--b);overflow:hidden"><div style="height:100%;width:${Math.min(100,Math.round(d/b*100))}%;background:${d>=b?'var(--ok)':'var(--n)'}"></div></div>`;
 const demBody=d=>{const ok=d.done>=d.boxes;return`<div class="bar" style="justify-content:space-between;margin-bottom:6px"><b>${dot(d.color)}Fita ${d.color} ${d.width}mm × 40m</b><span class="${ok?'ok':''}"><b>${nf(d.done)}</b> / ${nf(d.boxes)} caixas${ok?' ✔ Meta batida':''}</span></div>${pbar(d.done,d.boxes)}<p class="mut" style="margin:8px 0 0">${ok?'Meta atingida!':`Faltam ${nf(d.boxes-d.done)} caixas (${nf((d.boxes-d.done)*BOX[d.width])} un)`}${d.note?' · '+esc(d.note):''}</p>`};
 const stockTbl=st=>tbl(['Fita','Caixas','Unidades'],st.map(x=>{const b=x.produced-x.sold;return[dot(x.color)+cap(x.color)+' '+x.width+'mm',`<b class="${b<=0?'er':''}">${nf(b)}</b>`,nf(b*BOX[x.width])]}));
-function fitaPanel(){const f=S.fi;if(!f)return'';return`<p><button class="btn g s" data-a="pushFita">🔔 Ativar avisos de nova demanda</button></p><h2 style="margin-top:0">Demandas para você</h2>${f.demands.length?f.demands.map(d=>`<div class="card" style="${d.done>=d.boxes?'border-color:var(--ok)':''}">${demBody(d)}</div>`).join(''):'<div class="card mut">Nenhuma demanda no momento.</div>'}<h2>Estoque atual</h2>${stockTbl(f.stock)}`}
+function fitaPanel(){return S.fi?`<div id="fpanel">${fitaPanelInner()}</div>`:''}
+function fitaPanelInner(){const f=S.fi;if(!f)return'';return`<p><button class="btn g s" data-a="pushFita">🔔 Ativar avisos de nova demanda</button></p><h2 style="margin-top:0">Demandas para você</h2>${f.demands.length?f.demands.map(d=>`<div class="card" style="${d.done>=d.boxes?'border-color:var(--ok)':''}">${demBody(d)}</div>`).join(''):'<div class="card mut">Nenhuma demanda no momento.</div>'}<h2>Estoque atual</h2>${stockTbl(f.stock)}`}
 function viewHome(){return`<h1>Qual máquina você roda?</h1><p class="mut" style="margin-top:-8px">Toque na sua máquina para lançar a produção.</p>
 <h2>Papel</h2><div class="grid">${S.ms.filter(m=>m.kind==='papel').map(mcard).join('')}</div><h2>Fita</h2><div class="grid">${S.ms.filter(m=>m.kind==='fita').map(mcard).join('')}</div>
 <p style="margin-top:34px"><button class="btn g s" data-a="adminGo">Acesso administrativo / comercial</button></p>`}
@@ -137,7 +138,7 @@ function relHTML(){const d=S.data,c=r=>r.kind==='fita'?'F':r.paper_type==='kraft
  <h2>Por mês</h2>${tbl(['Mês',...H.slice(1)],by(r=>r.date.slice(0,7)).map(r=>r))}
  <h2>Por dia</h2>${tbl(['Dia',...H.slice(1)],agg(d,r=>r.date,c).map(([k,o])=>row(fd(k),o)))}`}
 function fitaHTML(){const s=S.stock.stock;
- const admDem=d=>`<div class="card" style="${d.done>=d.boxes?'border-color:var(--ok)':''}">${demBody(d)}<div class="bar" style="margin:10px 0 0"><span class="chip">${d.status==='aberta'?'Aberta':'Encerrada'}</span><span class="mut">enviada em ${fd(d.created.slice(0,10))}</span>${d.status==='aberta'?`<button class="btn g s" data-a="closeD" data-id="${d.id}">Encerrar</button>`:''}${S.role==='admin'?`<button class="btn r s" data-a="delD" data-id="${d.id}">Excluir</button>`:''}</div></div>`;
+ const admDem=d=>`<div class="card" style="${d.done>=d.boxes?'border-color:var(--ok)':''}">${demBody(d)}<div class="bar" style="margin:10px 0 0"><span class="chip">${{aberta:'Aberta',finalizada:'Finalizada',encerrada:'Cancelada'}[d.status]}</span><span class="mut">enviada em ${fd(d.created.slice(0,10))}</span>${d.status==='aberta'?`<button class="btn s" data-a="finD" data-id="${d.id}" data-w="${d.width}" data-b="${d.boxes}">✔ Finalizar e abater do estoque</button><button class="btn g s" data-a="closeD" data-id="${d.id}">Cancelar</button>`:''}${S.role==='admin'?`<button class="btn r s" data-a="delD" data-id="${d.id}">Excluir</button>`:''}</div></div>`;
  return`<p class="mut" style="margin-top:-6px">Tudo em <b>caixas</b>: 18mm = 66 un · 24mm = 48 un · 48mm = 24 un.</p><div class="card"><input id="on" placeholder="Cliente / observação da venda (opcional)"></div>`+COL.map(c=>{const it=s.filter(x=>x.color===c),tot=it.reduce((a,x)=>a+x.produced-x.sold,0);
  return`<div class="fc"><h3 style="background:${CC[c]};color:${TX[c]};${c==='branca'?'border-bottom:1px solid var(--b)':''}"><span>Fita ${c}</span><span>${nf(tot)} caixas</span></h3>${it.map(x=>{const b=x.produced-x.sold;
   return`<div class="fr"><div><b>${x.width}mm × 40m</b><div class="mut">Prod. ${nf(x.produced)} · Vend. ${nf(x.sold)} cx</div></div><div class="st ${b<=0?'er':''}">${nf(b)}<div class="mut" style="font-size:12px;font-weight:400">cx · ${nf(b*BOX[x.width])} un</div></div><input type="number" inputmode="numeric" min="1" id="q-${x.width}-${c}" placeholder="Caixas" aria-label="Caixas vendidas"><button class="btn s" data-a="out" data-w="${x.width}" data-c="${c}">Retirar</button></div>`}).join('')}</div>`}).join('')
@@ -171,7 +172,8 @@ const A={
  delo:async d=>{if(confirm('Excluir esta saída?')){await adm('admin_delete',{p_table:'tape_out',p_id:+d.id});loadTab()}},
  out:async d=>{const q=+$('#q-'+d.w+'-'+d.c).value;if(!(q>0))return toast('Digite a quantidade');await adm('admin_tape_out',{p_width:+d.w,p_color:d.c,p_qty:q,p_note:$('#on').value});toast('Saída registrada',1);loadTab()},
  addD:async()=>{const c=$('#dc').value,w=+$('#dw').value,q=+$('#dq').value;if(!c||!w||!(q>0))return toast('Escolha cor, medida e caixas');await adm('admin_add_demand',{p_width:w,p_color:c,p_boxes:q,p_note:$('#dn').value});toast('Demanda enviada',1);loadTab()},
- closeD:async d=>{await adm('admin_close_demand',{p_id:+d.id});loadTab()},
+ finD:async d=>{if(confirm(`Finalizar a demanda e retirar ${d.b} caixas (${nf(d.b*BOX[d.w])} un) do estoque?`)){await adm('admin_finalize_demand',{p_id:+d.id});toast('Demanda finalizada e estoque abatido',1);loadTab()}},
+ closeD:async d=>{if(confirm('Cancelar esta demanda SEM abater do estoque?')){await adm('admin_close_demand',{p_id:+d.id});loadTab()}},
  delD:async d=>{if(confirm('Excluir esta demanda?')){await adm('admin_delete',{p_table:'demands',p_id:+d.id});loadTab()}},
  chcom:async()=>{await adm('admin_set_com_password',{p_new:$('#cp').value});toast('Senha do comercial alterada',1);$('#cp').value=''},
  push:()=>enablePush(S.role),pushFita:()=>enablePush('fita'),
@@ -187,6 +189,17 @@ document.addEventListener('change',e=>{const t=e.target;
  else if(t.id==='day'){S.day=t.value||today();run(loadTab)}});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.i==='q')S.rows[+t.dataset.n].q=t.value});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pw')run(A.login)});
+let busy=false;
+async function tick(){
+ if(busy||document.visibilityState!=='visible')return;busy=true;
+ try{
+  if(S.v==='admin'&&(S.tab==='hoje'||S.tab==='fita')){const a=document.activeElement;
+   if(!(a&&a.closest&&a.closest('#tab')&&/INPUT|SELECT/.test(a.tagName))){
+    const snap={};document.querySelectorAll('#tab [id]').forEach(e=>{if('value' in e)snap[e.id]=e.value});
+    await loadTab();for(const k in snap){const e=document.getElementById(k);if(e&&'value' in e&&e.value!==snap[k])e.value=snap[k]}}}
+  else if(S.v==='machine'&&S.m&&S.m.kind==='fita'){S.fi=await rpc('fita_info');const f=$('#fpanel');if(f)f.innerHTML=fitaPanelInner()}
+ }catch(e){}finally{busy=false}}
+setInterval(tick,4000);document.addEventListener('visibilitychange',tick);
 run(home);
 </script>
 </body>

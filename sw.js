@@ -1,9 +1,12 @@
-const C='alec-v2',ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()))});
+const C='alec-v3',ASSETS=['./','./index.html','./fita.html','./vendas.html','./app.js','./app.css','./logo.png','./icon-192.png','./icon-fita-192.png','./icon-vendas-192.png'];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(ASSETS.map(a=>c.add(a).catch(()=>{})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
  e.respondWith(fetch(r).then(res=>{const cp=res.clone();caches.open(C).then(c=>c.put(r,cp));return res}).catch(()=>caches.match(r).then(m=>m||caches.match('./index.html'))))});
 self.addEventListener('push',e=>{let d={};try{d=e.data.json()}catch(_){d={title:'ALEC',body:e.data?e.data.text():''}}
- e.waitUntil(self.registration.showNotification(d.title||'ALEC',{body:d.body||'',icon:'./icon-192.png',badge:'./icon-192.png',tag:'alec-'+Date.now()}))});
+ e.waitUntil(self.registration.showNotification(d.title||'ALEC',{body:d.body||'',icon:'./icon-192.png',badge:'./icon-192.png',tag:'alec-'+Date.now(),data:{url:d.url||'./'}}))});
 self.addEventListener('notificationclick',e=>{e.notification.close();
- e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(l=>{for(const c of l){if('focus' in c)return c.focus()}return clients.openWindow('./')}))});
+ const norm=u=>u.split(/[?#]/)[0].replace(/index\.html$/,'');
+ const target=new URL(e.notification.data&&e.notification.data.url||'./',self.registration.scope).href;
+ e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(l=>{
+  const c=l.find(x=>norm(x.url)===norm(target));if(c&&'focus' in c)return c.focus();return clients.openWindow(target)}))});

@@ -1,0 +1,33 @@
+{
+  "id": "./vendas.html",
+  "name": "ALEC - Vendas de Fita",
+  "short_name": "ALEC Vendas",
+  "description": "Estoque de fita, demandas e saídas para o setor de vendas.",
+  "lang": "pt-BR",
+  "start_url": "./vendas.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffff00",
+  "theme_color": "#000066",
+  "icons": [
+    {
+      "src": "icon-vendas-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-vendas-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-vendas-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

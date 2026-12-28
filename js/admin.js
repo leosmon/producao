@@ -2,8 +2,9 @@
 /* ---------- ADMIN ---------- */
 function viewLogin(){return`<div class="login">${MODE==='vendas'?'':'<p><button class="btn g s" data-a="back">← Voltar</button></p>'}<h1>${MODE==='vendas'?'Setor de Vendas':'Acesso restrito'}</h1><p class="mut">${MODE==='vendas'?'Digite o código de acesso. Ele só é pedido uma vez neste celular.':'Administrativo ou Comercial: a senha define o acesso.'}</p><div class="card"><input type="password" id="pw" placeholder="Senha" autocomplete="current-password"><p><button class="btn" style="width:100%" data-a="login">Entrar</button></p></div></div>`}
 const TABS_ALL=[['hoje','Produção','📋'],['pap','Papel','📦'],['rel','Relatórios','📈'],['fita','Fita','🧵'],['eq','Equipe','👷'],['maq','Máquinas','🏭'],['cfg','Ajustes','🔒']];
-const TABS=()=>S.role==='com'?TABS_ALL.filter(t=>t[0]==='fita'):TABS_ALL;
-function viewAdmin(){const cur=TABS().find(t=>t[0]===S.tab)||TABS()[0];return`<div class="adm" ${S.role==='com'?'style="display:block"':''}><nav class="nav" ${S.role==='com'?'hidden':''}>${TABS().map(([k,l,i])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-k="${k}"><span class="ic">${i}</span>${l}</button>`).join('')}</nav><section><h1>${S.role==='com'?'Vendas · Fita':cur[1]}</h1><div id="tab"></div></section></div>`}
+const fitaOnly=()=>S.role==='com'||MODE==='vendas';
+const TABS=()=>fitaOnly()?TABS_ALL.filter(t=>t[0]==='fita'):TABS_ALL;
+function viewAdmin(){const cur=TABS().find(t=>t[0]===S.tab)||TABS()[0];return`<div class="adm" ${fitaOnly()?'style="display:block"':''}><nav class="nav" ${fitaOnly()?'hidden':''}>${TABS().map(([k,l,i])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-k="${k}"><span class="ic">${i}</span>${l}</button>`).join('')}</nav><section><h1>${fitaOnly()?'Vendas · Fita':cur[1]}</h1><div id="tab"></div></section></div>`}
 async function loadTab(){const t=$('#tab');if(!t)return;
  if(S.tab==='hoje'){S.data=await adm('admin_productions',{d_from:S.day,d_to:S.day});const ms={};S.data.forEach(r=>{(ms[r.machine]=ms[r.machine]||{e:r.employee,q:0}).q+=r.quantity});
   t.innerHTML=`<div class="bar"><input type="date" id="day" value="${S.day}" style="max-width:170px"><button class="btn g s" data-a="reload">Atualizar</button></div>

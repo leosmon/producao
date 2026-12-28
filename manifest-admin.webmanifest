@@ -1,0 +1,33 @@
+{
+  "id": "./admin.html",
+  "name": "ALEC - Painel do Administrador",
+  "short_name": "ALEC Admin",
+  "description": "Acesso do administrador à produção e às vendas.",
+  "lang": "pt-BR",
+  "start_url": "./admin.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffff00",
+  "theme_color": "#000066",
+  "icons": [
+    {
+      "src": "icons/icon-admin-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-admin-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-admin-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

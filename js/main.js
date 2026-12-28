@@ -1,6 +1,6 @@
 /* Inicialização: renderização, atualização automática e abertura de cada app */
 /* ---------- RENDER / EVENTOS ---------- */
-function render(){$('#who').innerHTML=S.v==='admin'?'<button class="btn g s" data-a="push">🔔 Avisos</button>'+(MODE==='vendas'?'':'<button class="btn s" data-a="logout">Sair</button>'):'';const v={home:viewHome,machine:viewMachine,done:viewDone,login:viewLogin,admin:viewAdmin}[S.v];$('#app').innerHTML=v();if(S.v==='admin')run(loadTab)}
+function render(){$('#who').innerHTML=S.v==='admin'?(S.role==='admin'?'<a class="btn g s" href="admin.html">← Painel</a>':'')+'<button class="btn g s" data-a="push">🔔 Avisos</button>'+(MODE==='vendas'&&S.role!=='admin'?'':'<button class="btn s" data-a="logout">Sair</button>'):'';const v={home:viewHome,machine:viewMachine,done:viewDone,login:viewLogin,admin:viewAdmin}[S.v];$('#app').innerHTML=v();if(S.v==='admin')run(loadTab)}
 let busy=false;
 async function tick(){
  if(busy||document.visibilityState!=='visible')return;busy=true;
@@ -14,6 +14,8 @@ async function tick(){
 setInterval(tick,4000);document.addEventListener('visibilitychange',tick);
 async function start(){
  if(MODE==='fita'){S.ms=await rpc('list_machines');S.m=S.ms.find(m=>m.kind==='fita');S.rows=[newRow()];S.fi=await rpc('fita_info');S.v='machine';return render()}
+ if(MODE==='vendas'&&S.pw&&S.role==='admin'){S.tab='fita';S.v='admin';return render()}
+ if(MODE==='all'&&location.hash==='#admin'){if(S.pw&&S.role){S.v='admin';if(S.role==='com')S.tab='fita'}else S.v='login';return render()}
  if(MODE==='vendas'){const pw=localStorage.getItem('comPw');
   if(pw){let ok=true;try{ok=(await rpc('login_role',{p:pw}))==='com'}catch(e){ok=e.message!=='senha_invalida'}
    if(ok){S.pw=pw;S.role='com';S.tab='fita';S.v='admin';return render()}localStorage.removeItem('comPw')}

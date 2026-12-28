@@ -36,3 +36,5 @@ th,td{padding:9px 12px;border-bottom:1px solid var(--b);text-align:left;white-sp
 .nav{overflow-x:auto}.nav button{flex:1 0 auto;min-width:62px;flex-direction:column;gap:2px;font-size:11px;padding:6px 0;text-align:center}.nav .ic{font-size:19px}h1{font-size:26px}}
 
 .okc{background:rgba(24,138,69,.14);border-color:var(--ok)}
+
+a.mc{text-decoration:none;color:var(--t)}.top a.btn{text-decoration:none;display:inline-block}

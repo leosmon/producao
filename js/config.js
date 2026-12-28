@@ -7,3 +7,5 @@ const CC={verde:'#1fa64a',amarela:'#ffd400',branca:'#ffffff'},TX={verde:'#fff',a
 const VAPID='BJTPu4yTe4NdlwkV1E9pw8MYanSxkgg9gTQaFchUysujZfF_099k7UTzVa8UQ3jGdxSdLaNbtG2J17sC1mXWyik';
 const BOX={18:66,24:48,48:24};
 const ERR={senha_invalida:'Senha incorreta',estoque_insuficiente:'Estoque insuficiente para essa saída',senha_curta:'A senha precisa de 6+ caracteres'};
+// Sistema de pedidos dos vendedores (Netlify). #admin abre a área do administrador.
+const PEDIDOS_URL='https://alec-pedidos-sistema.netlify.app/#admin';

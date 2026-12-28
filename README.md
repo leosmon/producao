@@ -8,7 +8,7 @@ Sistema web (PWA) para lançar a produção de papel e fita, controlar o estoque
 | `index.html` | Funcionários do papel e administrativo | Máquinas de papel |
 | `fita.html` | Máquina de fita (Henrique) | Direto na máquina de fita |
 | `vendas.html` | Setor de vendas | Direto na área de fita (código pedido uma vez) |
-| `admin.html` | Administrador | Painel com dois botões: Produção e Vendas |
+| `admin.html` | Administrador | Painel com dois botões: Produção e Vendas (abre o sistema de pedidos no Netlify) |
 
 ## Estrutura
 ```
